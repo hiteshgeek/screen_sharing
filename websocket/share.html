@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Screen Share - Sender</title>
+</head>
+<body>
+  <h2>Screen Share - Sender</h2>
+  <button id="shareBtn">Start Sharing Screen</button>
+  <p id="status"></p>
+
+  <script>
+    const WS_URL = "ws://localhost:8888";
+    let socket, pc, screenStream;
+
+    const statusEl = document.getElementById("status");
+    const shareBtn = document.getElementById("shareBtn");
+
+    function log(msg) {
+      console.log(msg);
+      statusEl.textContent = msg;
+    }
+
+    function initWebSocket() {
+      socket = new WebSocket(WS_URL);
+      socket.onopen = () => log("WebSocket connected (Sender)");
+
+      socket.onmessage = async (event) => {
+        const msg = JSON.parse(event.data);
+        console.log("Sender received:", msg);
+
+        if (msg.type === "answer") {
+          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          log("Answer received and set.");
+        }
+        else if (msg.type === "candidate" && msg.candidate) {
+          await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+        }
+      };
+
+      socket.onclose = () => log("WebSocket disconnected.");
+    }
+
+    async function startScreenShare() {
+      screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: true,
+      });
+
+      pc = new RTCPeerConnection({
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          {
+            urls: "turn:relay1.expressturn.com:3478",
+            username: "efMBmGFntX5u2aGbf11K0QjcjY5YVVIEbqDDImily3i1pQj2KX",
+            credential: "KEpFFQBmX1KllVuSEoLnHL5E9H5oby9o"
+          }
+        ]
+      });
+
+      screenStream.getTracks().forEach(track => {
+        pc.addTrack(track, screenStream);
+      });
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.send(JSON.stringify({ type: "candidate", candidate: event.candidate }));
+        }
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        log("ICE State (Sender): " + pc.iceConnectionState);
+      };
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      socket.send(JSON.stringify({ type: "offer", sdp: offer }));
+      log("Offer created and sent.");
+    }
+
+    shareBtn.onclick = () => startScreenShare();
+    initWebSocket();
+  </script>
+</body>
+</html>

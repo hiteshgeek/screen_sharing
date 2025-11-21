@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h3>Screen Sharing - Viewer</h3>
+  <video id="remoteVideo" autoplay playsinline style="width:100%;border:1px solid #000;"></video>
+  <br><br>
+  <textarea id="offer" placeholder="Paste Sender Offer Here" rows="8" cols="50"></textarea>
+  <br>
+  <textarea id="answer" placeholder="Answer will appear here" rows="8" cols="50"></textarea>
+  <br>
+  <button id="connectBtn">Connect</button>
+
+<script>
+let pc = new RTCPeerConnection();
+
+pc.ontrack = e => {
+  document.getElementById("remoteVideo").srcObject = e.streams[0];
+};
+
+document.getElementById("connectBtn").onclick = async () => {
+  const offer = JSON.parse(document.getElementById("offer").value);
+  await pc.setRemoteDescription(offer);
+
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+
+  document.getElementById("answer").value = JSON.stringify(answer);
+};
+
+pc.onicecandidate = e => {
+  if (e.candidate) console.log("New ICE Candidate:", JSON.stringify(e.candidate));
+};
+</script>
+</body>
+</html>
